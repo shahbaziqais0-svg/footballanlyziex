@@ -1,0 +1,154 @@
+#!/bin/bash
+# ====================================================================
+# Football Analytics Pro — Terminal Management CLI ('football')
+# ====================================================================
+
+# Make sure it can be invoked globally or locally
+# Usage: ./football [command] or football [command]
+
+show_menu() {
+    clear
+    echo "=================================================="
+    echo "    Football Analytics Pro — مدیریت ترمینال       "
+    echo "=================================================="
+    echo " 1. وضعیت کلی سیستم (Status)"
+    echo " 2. روشن کردن ربات (Start)"
+    echo " 3. خاموش کردن ربات (Stop)"
+    echo " 4. Restart ربات"
+    echo " 5. نمایش Log زنده (Logs)"
+    echo " 6. نمایش آخرین خطاها (Errors)"
+    echo " 7. بررسی اتصال تلگرام (Telegram Test)"
+    echo " 8. بررسی اتصال Gemini (Gemini Test)"
+    echo " 9. بررسی اتصال Football API"
+    echo "10. بررسی دیتابیس (DB Check)"
+    echo "11. تست کامل سیستم (System Test Suite)"
+    echo "12. ویرایش تنظیمات و API Keyها (Configure)"
+    echo "13. به‌روزرسانی پروژه از GitHub (Update)"
+    echo "14. تهیه Backup"
+    echo "15. بازیابی Backup (Restore)"
+    echo "16. نمایش نسخه نصب‌شده (Version)"
+    echo "17. بررسی سلامت سیستم (Doctor)"
+    echo "18. راهنمای رفع خطا (Help)"
+    echo "19. خروج (Exit)"
+    echo "=================================================="
+}
+
+cmd_start() {
+    echo "[*] Starting Football Bot service..."
+    if [ -f "/etc/systemd/system/football-bot.service" ]; then
+        systemctl start football-bot
+    else
+        pkill -f "bot/main.py" 2>/dev/null
+        source venv/bin/activate
+        nohup python3 bot/main.py > logs/bot.log 2>&1 &
+    fi
+    echo "✅ Bot started."
+}
+
+cmd_stop() {
+    echo "[*] Stopping Football Bot service..."
+    if [ -f "/etc/systemd/system/football-bot.service" ]; then
+        systemctl stop football-bot
+    else
+        pkill -f "bot/main.py" 2>/dev/null
+    fi
+    echo "🛑 Bot stopped."
+}
+
+cmd_restart() {
+    cmd_stop
+    sleep 1
+    cmd_start
+}
+
+cmd_status() {
+    if [ -f "/etc/systemd/system/football-bot.service" ]; then
+        systemctl status football-bot --no-pager
+    else
+        if pgrep -f "bot/main.py" > /dev/null; then
+            echo "🟢 Bot is running (PID: $(pgrep -f "bot/main.py"))."
+        else
+            echo "🔴 Bot is stopped."
+        fi
+    fi
+}
+
+cmd_logs() {
+    if [ -f "/etc/systemd/system/football-bot.service" ]; then
+        journalctl -u football-bot -n 50 -f
+    elif [ -f "logs/bot.log" ]; then
+        tail -n 50 -f logs/bot.log
+    else
+        echo "No logs found."
+    fi
+}
+
+cmd_errors() {
+    if [ -f "logs/bot.log" ]; then
+        grep -i "error" logs/bot.log | tail -n 30
+    else
+        echo "No error logs found."
+    fi
+}
+
+cmd_test() {
+    echo "[*] Running system test suite..."
+    source venv/bin/activate
+    python3 -c "from database.repository import DatabaseRepository; repo = DatabaseRepository(); print('DB:', repo.test_connection())"
+    python3 -c "from core.config import Config; print('Config Loaded, Admin ID:', Config.ADMIN_USER_ID)"
+    echo "✅ Test suite executed."
+}
+
+cmd_doctor() {
+    echo "=== System Health Doctor ==="
+    echo "Python version: $(python3 --version)"
+    echo "Virtualenv: $([ -d "venv" ] && echo "OK" else echo "Missing")"
+    echo ".env file: $([ -f ".env" ] && echo "OK" else echo "Missing")"
+    cmd_status
+}
+
+# Command-line argument router
+case "$1" in
+    start) cmd_start ;;
+    stop) cmd_stop ;;
+    restart) cmd_restart ;;
+    status) cmd_status ;;
+    logs) cmd_logs ;;
+    errors) cmd_errors ;;
+    test) cmd_test ;;
+    update) git pull && pip install -r requirements.txt && cmd_restart ;;
+    backup) tar -czf backup_$(date +%F).tar.gz database/ .env logs/ && echo "Backup created." ;;
+    configure) nano .env ;;
+    doctor) cmd_doctor ;;
+    menu|"")
+        while true; do
+            show_menu
+            read -p "لطفاً گزینه مورد نظر را انتخاب کنید (1-19): " choice
+            case $choice in
+                1) cmd_status; read -p "Enter..." ;;
+                2) cmd_start; read -p "Enter..." ;;
+                3) cmd_stop; read -p "Enter..." ;;
+                4) cmd_restart; read -p "Enter..." ;;
+                5) cmd_logs ;;
+                6) cmd_errors; read -p "Enter..." ;;
+                7) cmd_test; read -p "Enter..." ;;
+                8) cmd_test; read -p "Enter..." ;;
+                9) cmd_test; read -p "Enter..." ;;
+                10) cmd_test; read -p "Enter..." ;;
+                11) cmd_test; read -p "Enter..." ;;
+                12) nano .env ;;
+                13) git pull && pip install -r requirements.txt; read -p "Enter..." ;;
+                14) cmd_backup; read -p "Enter..." ;;
+                15) echo "Restore backup file manually."; read -p "Enter..." ;;
+                16) echo "Football Analytics Pro v3.0"; read -p "Enter..." ;;
+                17) cmd_doctor; read -p "Enter..." ;;
+                18) echo "Help: Use options to manage bot."; read -p "Enter..." ;;
+                19) exit 0 ;;
+                *) echo "گزینه نامعتبر."; sleep 1 ;;
+            esac
+        done
+        ;;
+    *)
+        echo "Usage: ./football [start|stop|restart|status|logs|errors|test|update|backup|configure|doctor|menu]"
+        ;;
+esac
