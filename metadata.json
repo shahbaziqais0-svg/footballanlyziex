@@ -1,0 +1,6 @@
+{
+  "name": "Football Statistical Analysis & Telegram Bot",
+  "description": "Professional event-based football statistical estimation engine and Telegram bot repository with statistical models, data leakage prevention, StatsBomb loader, and Gemini photo parsing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
