@@ -1,40 +1,62 @@
 #!/bin/bash
+
 while true; do
     clear
     echo "=================================================="
-    echo "       Football Bot Management Panel (مدیریت)       "
+    echo "   Football Analytics Production Management Panel  "
     echo "=================================================="
-    echo "1. مشاهده لاگ‌های زنده ربات (Logs)"
-    echo "2. ریستارت کردن ربات (Restart)"
-    echo "3. توقف ربات (Stop)"
-    echo "4. بررسی وضعیت ربات (Status)"
-    echo "5. اجرای مجدد نصب و راه‌اندازی (Setup)"
-    echo "6. خروج (Exit)"
+    echo "1. View Live Bot Logs (سیستم و لاگ ربات)"
+    echo "2. Restart Bot Service (ریستارت سرویس)"
+    echo "3. Stop Bot Service (توقف سرویس)"
+    echo "4. Check Systemd Status (بررسی وضعیت سرویس)"
+    echo "5. Re-run Setup (اجرای مجدد نصب)"
+    echo "6. Exit (خروج)"
     echo "=================================================="
-    read -p "انتخاب (1-6): " choice
+    read -p "Select option (1-6): " choice
     case $choice in
         1)
-            tail -n 50 -f bot.log
+            if [ -f "/etc/systemd/system/football-bot.service" ]; then
+                journalctl -u football-bot -n 50 -f
+            elif [ -f "bot.log" ]; then
+                tail -n 50 -f bot.log
+            else
+                echo "No logs found."
+            fi
+            read -p "Press Enter to continue..."
             ;;
         2)
-            pkill -f "telegram_bot.py" 2>/dev/null
-            source venv/bin/activate
-            nohup python3 bot/telegram_bot.py > bot.log 2>&1 &
-            echo "✅ ربات ریستارت شد."
-            read -p "برای ادامه Enter را بزنید..."
+            if systemctl list-units --full --all | grep -q "football-bot.service"; then
+                systemctl restart football-bot
+                echo "✅ Service restarted via systemd."
+            else
+                pkill -f "telegram_bot.py" 2>/dev/null
+                source venv/bin/activate
+                nohup python3 backend/telegram_bot.py > bot.log 2>&1 &
+                echo "✅ Bot restarted via nohup."
+            fi
+            read -p "Press Enter to continue..."
             ;;
         3)
-            pkill -f "telegram_bot.py" 2>/dev/null
-            echo "🛑 ربات متوقف شد."
-            read -p "برای ادامه Enter را بزنید..."
+            if systemctl list-units --full --all | grep -q "football-bot.service"; then
+                systemctl stop football-bot
+                echo "🛑 Service stopped via systemd."
+            else
+                pkill -f "telegram_bot.py" 2>/dev/null
+                echo "🛑 Bot stopped."
+            fi
+            read -p "Press Enter to continue..."
             ;;
         4)
-            if pgrep -f "telegram_bot.py" > /dev/null; then
-                echo "🟢 ربات در حال اجراست (Active)."
+            if systemctl list-units --full --all | grep -q "football-bot.service"; then
+                systemctl status football-bot
             else
-                echo "🔴 ربات متوقف است (Stopped)."
+                if pgrep -f "telegram_bot.py" > /dev/null; then
+                    echo "🟢 Bot is running (nohup)."
+                else
+                    echo "🔴 Bot is stopped."
+                fi
             fi
-            read -p "برای ادامه Enter را بزنید..."
+            read -p "Press Enter to continue..."
             ;;
         5)
             ./setup.sh
@@ -43,7 +65,7 @@ while true; do
             exit 0
             ;;
         *)
-            echo "❌ گزینه نامعتبر."
+            echo "Invalid option."
             sleep 2
             ;;
     esac

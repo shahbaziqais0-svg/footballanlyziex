@@ -14,27 +14,31 @@ app.use(express.json({ limit: '10mb' }));
 
 const PORT = process.env.PORT || 3000;
 
-// Initialize Google GenAI SDK using GEMINI_API_KEY from environment
 const apiKey = process.env.GEMINI_API_KEY || '';
 const ai = new GoogleGenAI({ apiKey });
 
-// API Endpoint to analyze match sheets or text with Gemini (Text & Vision)
+// System Status API Endpoint
+app.get('/api/system-status', (_req, res) => {
+  res.json({
+    status: 'operational',
+    version: '3.0.0',
+    database: 'PostgreSQL / SQLite Production',
+    timestamp: new Date().toISOString(),
+    activeModels: ['Poisson Goals v3', 'Negative Binomial Corners v3', 'Hazard Cards v3']
+  });
+});
+
+// Match Sheet Vision Analysis API Endpoint
 app.post('/api/analyze-match-sheet', async (req, res) => {
   try {
     const { imageBase64, mimeType, matchInfo } = req.body;
 
     if (!apiKey) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured in environment secrets.' });
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured in server environment.' });
     }
 
-    const prompt = `شما یک دستیار تحلیل آماری فوتبال حرفه‌ای هستید. بر اساس تصویر اسکرین‌شات یا گزارش بازی ارسال شده (و اطلاعات بازی: ${matchInfo || 'نامشخص'})، اطلاعات آماری را استخراج کنید و یک تحلیل کیفی، ساختاریافته و تخصصی ارائه دهید. 
-توجه مهم: شما به هیچ وجه حق ندارید عدد احتمال (Probability) یا ضریب (Odds) تولید کنید. اعداد احتمال باید صرفاً از موتور آماری پایتون (Negative Binomial, Poisson) استخراج شوند. وظیفه شما فقط تفسیر کیفی روند بازی، فشار تیمی، وضعیت کارت‌ها و نکات تاکتیکی است.
-
-لطفاً خروجی را با فرمت JSON یا ساختاریافته زیر شامل بخش‌های زیر بدهید:
-1. خلاصه وضعیت بازی (Match State Summary)
-2. تحلیل فشار و روند تاکتیکی (Tactical & Pressure Analysis)
-3. بررسی غیبت‌ها یا کارت‌ها (Cards & Disciplinary Impact)
-4. نکات کلیدی برای مدل آماری (Key Notes for Statistical Engine)`.trim();
+    const prompt = `شما یک دستیار تحلیل آماری فوتبال حرفه‌ای هستید. بر اساس تصویر اسکرین‌شات یا گزارش بازی ارسال شده (اطلاعات بازی: ${matchInfo || 'نامشخص'})، تحلیل کیفی فشرده، تاکتیکی و ساختاریافته‌ای درباره روند بازی، فشار هجومی و کارت‌ها ارائه دهید.
+توجه مهم: شما به هیچ وجه حق ندارید عدد احتمال (Probability) یا ضریب (Odds) پیشنهاد دهید. اعداد احتمال باید صرفاً توسط موتور آماری پایتون محاسبه شوند.`.trim();
 
     const parts: any[] = [prompt];
 
@@ -47,7 +51,6 @@ app.post('/api/analyze-match-sheet', async (req, res) => {
       });
     }
 
-    // Using gemini-2.5-flash as default model alias for text/vision analysis
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: parts,
@@ -80,5 +83,5 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Football Analytics Server running on port ${PORT}`);
 });
