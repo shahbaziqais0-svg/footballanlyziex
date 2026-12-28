@@ -1,7 +1,5 @@
 """
 Statistical Estimation Engine (SQLite Pure Python Backend)
-- Zero external database installation required (SQLite built-in)
-- Negative Binomial for Corners, Poisson for Goals, Hazard for Cards
 """
 
 import os
