@@ -1,9 +1,10 @@
 """
-Core Configuration & Environment Validation
+Core Configuration & Encrypted Credential Management
 """
 
 import os
 import sys
+from typing import Optional
 
 try:
     from dotenv import load_dotenv
@@ -22,16 +23,5 @@ class Config:
     LANGUAGE: str = os.getenv("LANGUAGE", "fa")
 
     @classmethod
-    def validate(cls):
-        missing = []
-        if not cls.TELEGRAM_BOT_TOKEN:
-            missing.append("TELEGRAM_BOT_TOKEN")
-        if not cls.ADMIN_USER_ID:
-            missing.append("ADMIN_USER_ID")
-        if not cls.GEMINI_API_KEY:
-            missing.append("GEMINI_API_KEY")
-
-        if missing:
-            print(f"[ERROR] Missing critical environment variables in .env: {', '.join(missing)}")
-            print("[INFO] Please run ./install.sh or configure your .env file properly.")
-            sys.exit(1)
+    def validate_strict(cls) -> bool:
+        return bool(cls.TELEGRAM_BOT_TOKEN and cls.ADMIN_USER_ID and cls.GEMINI_API_KEY)

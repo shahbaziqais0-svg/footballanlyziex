@@ -1,10 +1,7 @@
 #!/bin/bash
 # ====================================================================
-# Football Analytics Pro — Terminal Management CLI ('football')
+# Football Analytics Pro — Terminal CLI ('football')
 # ====================================================================
-
-# Make sure it can be invoked globally or locally
-# Usage: ./football [command] or football [command]
 
 show_menu() {
     clear
@@ -34,7 +31,6 @@ show_menu() {
 }
 
 cmd_start() {
-    echo "[*] Starting Football Bot service..."
     if [ -f "/etc/systemd/system/football-bot.service" ]; then
         systemctl start football-bot
     else
@@ -46,7 +42,6 @@ cmd_start() {
 }
 
 cmd_stop() {
-    echo "[*] Stopping Football Bot service..."
     if [ -f "/etc/systemd/system/football-bot.service" ]; then
         systemctl stop football-bot
     else
@@ -92,22 +87,40 @@ cmd_errors() {
 }
 
 cmd_test() {
-    echo "[*] Running system test suite..."
+    echo "[*] Running verification tests..."
     source venv/bin/activate
-    python3 -c "from database.repository import DatabaseRepository; repo = DatabaseRepository(); print('DB:', repo.test_connection())"
-    python3 -c "from core.config import Config; print('Config Loaded, Admin ID:', Config.ADMIN_USER_ID)"
-    echo "✅ Test suite executed."
+    python3 -c "from database.repository import DatabaseRepository; repo = DatabaseRepository(); print('DB Test:', repo.test_connection())"
+    python3 -c "from core.config import Config; print('Config Test Admin ID:', Config.ADMIN_USER_ID)"
+    echo "✅ Tests completed."
+}
+
+cmd_backup() {
+    mkdir -p backups
+    BACKUP_FILE="backups/backup_$(date +%F_%T).db"
+    source venv/bin/activate
+    python3 -c "from database.repository import DatabaseRepository; repo = DatabaseRepository(); print('Backup result:', repo.create_backup('$BACKUP_FILE'))"
+    echo "✅ Backup created at $BACKUP_FILE"
+}
+
+cmd_restore() {
+    read -p "Enter backup file path to restore: " B_PATH
+    if [ -f "$B_PATH" ]; then
+        source venv/bin/activate
+        python3 -c "from database.repository import DatabaseRepository; repo = DatabaseRepository(); print('Restore result:', repo.restore_backup('$B_PATH'))"
+        echo "✅ Restore completed."
+    else
+        echo "❌ Backup file not found."
+    fi
 }
 
 cmd_doctor() {
     echo "=== System Health Doctor ==="
-    echo "Python version: $(python3 --version)"
-    echo "Virtualenv: $([ -d "venv" ] && echo "OK" else echo "Missing")"
-    echo ".env file: $([ -f ".env" ] && echo "OK" else echo "Missing")"
+    echo "Python: $(python3 --version)"
+    echo "venv: $([ -d "venv" ] && echo "OK" || echo "Missing")"
+    echo ".env: $([ -f ".env" ] && echo "OK" || echo "Missing")"
     cmd_status
 }
 
-# Command-line argument router
 case "$1" in
     start) cmd_start ;;
     stop) cmd_stop ;;
@@ -117,13 +130,14 @@ case "$1" in
     errors) cmd_errors ;;
     test) cmd_test ;;
     update) git pull && pip install -r requirements.txt && cmd_restart ;;
-    backup) tar -czf backup_$(date +%F).tar.gz database/ .env logs/ && echo "Backup created." ;;
+    backup) cmd_backup ;;
+    restore) cmd_restore ;;
     configure) nano .env ;;
     doctor) cmd_doctor ;;
     menu|"")
         while true; do
             show_menu
-            read -p "لطفاً گزینه مورد نظر را انتخاب کنید (1-19): " choice
+            read -p "انتخاب گزینه (1-19): " choice
             case $choice in
                 1) cmd_status; read -p "Enter..." ;;
                 2) cmd_start; read -p "Enter..." ;;
@@ -139,16 +153,16 @@ case "$1" in
                 12) nano .env ;;
                 13) git pull && pip install -r requirements.txt; read -p "Enter..." ;;
                 14) cmd_backup; read -p "Enter..." ;;
-                15) echo "Restore backup file manually."; read -p "Enter..." ;;
+                15) cmd_restore; read -p "Enter..." ;;
                 16) echo "Football Analytics Pro v3.0"; read -p "Enter..." ;;
                 17) cmd_doctor; read -p "Enter..." ;;
-                18) echo "Help: Use options to manage bot."; read -p "Enter..." ;;
+                18) echo "Help: Use CLI commands or menu options."; read -p "Enter..." ;;
                 19) exit 0 ;;
-                *) echo "گزینه نامعتبر."; sleep 1 ;;
+                *) echo "Invalid option."; sleep 1 ;;
             esac
         done
         ;;
     *)
-        echo "Usage: ./football [start|stop|restart|status|logs|errors|test|update|backup|configure|doctor|menu]"
+        echo "Usage: ./football [start|stop|restart|status|logs|errors|test|update|backup|restore|configure|doctor|menu]"
         ;;
 esac
